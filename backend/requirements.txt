@@ -1,0 +1,10 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+sqlmodel==0.0.22
+httpx==0.28.1
+openai==2.54.0
+python-multipart==0.0.20
+rank-bm25==0.2.2
+pymupdf==1.25.1
+pytesseract==0.3.13
+Pillow==11.1.0

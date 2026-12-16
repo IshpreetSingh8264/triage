@@ -1,0 +1,25 @@
+rules:
+  - name: error-level
+    severity: high
+    levels: [ERROR, CRITICAL]
+    regex: "."
+
+  - name: timeout
+    severity: high
+    regex: "(?i)timed? ?out|timeout"
+
+  - name: connection-failure
+    severity: critical
+    regex: "(?i)connection refused|connect error|all connection attempts failed|downstream call failed"
+
+  - name: http-5xx
+    severity: medium
+    regex: "(?i)http 5\\d\\d|status_code.{0,3}5\\d\\d"
+
+  - name: database-error
+    severity: high
+    regex: "(?i)postgres|deadlock|pool exhausted|database error|redis error"
+
+  - name: crash-loop
+    severity: critical
+    regex: "(?i)crash loop|service unavailable"

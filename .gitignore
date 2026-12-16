@@ -1,0 +1,13 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+screens/
+*.log
+
+# secrets: real env files never leave the machine
+backend/backend.env
+.env
+.env.local

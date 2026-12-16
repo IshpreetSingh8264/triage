@@ -1,0 +1,147 @@
+name: triage
+
+x-demo-service: &demo-service
+  image: triage-demo-service:latest
+  build:
+    context: ./services
+  restart: unless-stopped
+  env_file:
+    - ./services/common.env
+  volumes:
+    - app-logs:/var/log/apps
+    - control:/control
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    <<: *demo-service
+    environment:
+      SERVICE_NAME: web
+      DOWNSTREAMS: '{"gateway": "http://gateway:8000"}'
+    ports:
+      - "8001:8000"
+    depends_on:
+      - gateway
+
+  gateway:
+    <<: *demo-service
+    environment:
+      SERVICE_NAME: gateway
+      DOWNSTREAMS: '{"orders": "http://orders:8000", "inventory": "http://inventory:8000"}'
+    depends_on:
+      - orders
+      - inventory
+
+  orders:
+    <<: *demo-service
+    environment:
+      SERVICE_NAME: orders
+      DOWNSTREAMS: '{"payments": "http://payments:8000"}'
+    depends_on:
+      - payments
+
+  payments:
+    <<: *demo-service
+    environment:
+      SERVICE_NAME: payments
+      POSTGRES_DSN: postgresql://demo:demo@postgres:5432/demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  inventory:
+    <<: *demo-service
+    environment:
+      SERVICE_NAME: inventory
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  traffic:
+    image: triage-demo-service:latest
+    build:
+      context: ./services
+    command: ["python", "-m", "app.loadgen"]
+    environment:
+      WEB_URL: http://web:8000
+      RATE: "1.0"
+    depends_on:
+      - web
+
+  backend:
+    image: triage-backend:latest
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/backend.env
+    environment:
+      LOG_DIR: /logs
+      DATA_DIR: /data
+      CONTROL_DIR: /control
+    volumes:
+      - app-logs:/logs:ro
+      - control:/control
+      - app-data:/data
+    ports:
+      - "8090:8080"
+
+  monitor:
+    image: triage-monitor:latest
+    build:
+      context: ./monitor
+    restart: unless-stopped
+    environment:
+      LOG_DIR: /logs
+      DATA_DIR: /data
+      RULES_FILE: /config/rules.yaml
+      BACKEND_URL: http://backend:8080
+      SCAN_INTERVAL: "5"
+      WINDOW_SECONDS: "30"
+      THRESHOLD: "3"
+      COOLDOWN_SECONDS: "60"
+    volumes:
+      - app-logs:/logs:ro
+      - monitor-data:/data
+      - ./monitor/rules.yaml:/config/rules.yaml:ro
+    depends_on:
+      - web
+
+  frontend:
+    image: triage-frontend:latest
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  app-logs:
+  control:
+  pgdata:
+  monitor-data:
+  app-data:

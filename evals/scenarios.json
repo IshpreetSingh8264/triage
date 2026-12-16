@@ -1,0 +1,58 @@
+[
+  {
+    "name": "payments-db-latency",
+    "fault": { "service": "payments", "mode": "db_latency", "value": 3 },
+    "expect_root": "payments",
+    "expect_blast": ["orders", "gateway", "web"],
+    "expect_users_pct": 60
+  },
+  {
+    "name": "inventory-crash",
+    "fault": { "service": "inventory", "mode": "crash" },
+    "expect_root": "inventory",
+    "expect_blast": ["gateway", "web"],
+    "expect_users_pct": 40
+  },
+  {
+    "name": "payments-bad-deploy",
+    "fault": { "service": "payments", "mode": "bad_deploy" },
+    "expect_root": "payments",
+    "expect_blast": ["orders", "gateway", "web"],
+    "expect_users_pct": 60
+  },
+  {
+    "name": "redis-down",
+    "fault": { "service": "inventory", "mode": "db_down" },
+    "expect_root": "inventory",
+    "expect_blast": ["gateway", "web"],
+    "expect_users_pct": 40
+  },
+  {
+    "name": "gateway-latency",
+    "fault": { "service": "gateway", "mode": "latency", "value": 4 },
+    "expect_root": "gateway",
+    "expect_blast": ["web"],
+    "expect_users_pct": 100
+  },
+  {
+    "name": "shadow-error",
+    "faults": [
+      { "service": "payments", "mode": "db_latency", "value": 3 },
+      { "service": "web", "mode": "noisy" }
+    ],
+    "expect_root": "payments",
+    "expect_loudest_not_root": true,
+    "expect_blast": ["orders", "gateway", "web"],
+    "expect_users_pct": 60
+  },
+  {
+    "name": "simultaneous-errors",
+    "faults": [
+      { "service": "payments", "mode": "db_latency", "value": 3 },
+      { "service": "inventory", "mode": "crash" }
+    ],
+    "expect_root_any": ["payments", "inventory"],
+    "expect_blast_contains": ["gateway", "web"],
+    "expect_users_pct_any": [40, 60]
+  }
+]

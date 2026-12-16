@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Triage · Fault Injector</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: #07080a; color: #e2e8f0;
+        font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        background-image: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(52,211,153,.07), transparent),
+                          radial-gradient(ellipse 60% 40% at 100% 0%, rgba(56,189,248,.05), transparent);
+      }
+      a { color: #34d399; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,.06); }
+      header .logo { width: 30px; height: 30px; border-radius: 8px; background: #34d399; color: #052e1f; display: grid; place-items: center; font-weight: 800; }
+      header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+      header .sub { color: #64748b; font-size: 12px; }
+      header .back { margin-left: auto; font-size: 12px; }
+      main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; display: grid; gap: 16px; grid-template-columns: 1.15fr .85fr; }
+      @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+      .card { background: rgba(17,20,26,.7); border: 1px solid rgba(255,255,255,.06); border-radius: 12px; padding: 16px; }
+      .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #94a3b8; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+      .card h2 .count { margin-left: auto; color: #64748b; letter-spacing: 0; text-transform: none; font-weight: 400; }
+      .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+      .tile { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); border-radius: 9px; padding: 9px 10px; cursor: pointer; text-align: left; color: #cbd5e1; font: inherit; transition: .15s; }
+      .tile:hover { border-color: rgba(255,255,255,.2); }
+      .tile.active { border-color: #34d399; background: rgba(52,211,153,.1); color: #d1fae5; }
+      .tile small { display: block; color: #64748b; font-size: 10px; margin-top: 2px; }
+      .tile.active small { color: #6ee7b7; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+      label { font-size: 11px; color: #64748b; }
+      input[type=number], select {
+        background: rgba(7,8,10,.8); border: 1px solid rgba(255,255,255,.1); color: #e2e8f0;
+        border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%;
+      }
+      input:focus, select:focus { outline: none; border-color: rgba(52,211,153,.5); }
+      .btn { border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: #e2e8f0; border-radius: 8px; padding: 8px 12px; font: inherit; font-weight: 500; cursor: pointer; }
+      .btn:hover { border-color: rgba(255,255,255,.25); }
+      .btn.primary { background: #34d399; color: #052e1f; border-color: #34d399; }
+      .btn.primary:hover { background: #6ee7b7; }
+      .btn.danger { color: #fda4af; border-color: rgba(244,63,94,.3); }
+      .btn.small { padding: 3px 8px; font-size: 11px; }
+      .btn:disabled { opacity: .4; cursor: not-allowed; }
+      .preset { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+      .preset button { text-align: left; }
+      .preset small { display: block; color: #64748b; font-size: 10px; margin-top: 2px; }
+      .fault { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 12px; }
+      .fault:last-child { border-bottom: 0; }
+      .pill { border-radius: 6px; padding: 1px 7px; font-size: 10px; font-weight: 600; text-transform: uppercase; border: 1px solid; }
+      .pill.open { color: #fda4af; border-color: rgba(244,63,94,.35); background: rgba(244,63,94,.1); }
+      .pill.fault { color: #fdba74; border-color: rgba(249,115,22,.35); background: rgba(249,115,22,.1); }
+      .pill.ok { color: #6ee7b7; border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.08); }
+      .pill.recovering { color: #7dd3fc; border-color: rgba(56,189,248,.35); background: rgba(56,189,248,.08); }
+      .muted { color: #64748b; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+      .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.03); }
+      .log .svc { color: #7dd3fc; width: 70px; flex: none; }
+      .log .msg { color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .log .ts { color: #475569; margin-left: auto; flex: none; }
+      .toast { position: fixed; bottom: 18px; right: 18px; background: #11141a; border: 1px solid rgba(52,211,153,.3); color: #d1fae5; padding: 10px 14px; border-radius: 9px; font-size: 12px; opacity: 0; transform: translateY(6px); transition: .2s; }
+      .toast.show { opacity: 1; transform: none; }
+      .hint { font-size: 11px; color: #64748b; margin-top: 8px; line-height: 1.5; }
+      .span2 { grid-column: 1 / -1; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">~</div>
+      <div>
+        <h1>Triage · Fault Injector</h1>
+        <div class="sub">break the demo system on purpose · this page only does that</div>
+      </div>
+      <a class="back" href="/">← back to dashboard</a>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>1 · Pick a service</h2>
+        <div id="services" class="tiles"></div>
+
+        <h2 style="margin-top:16px">2 · Pick a failure mode</h2>
+        <div id="modes" class="tiles"></div>
+
+        <div class="field" id="valueField">
+          <label for="value">Delay / value in seconds</label>
+          <input id="value" type="number" min="0.1" step="0.1" value="3" />
+        </div>
+
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" id="inject">Inject fault</button>
+          <button class="btn" id="clearSelected">Clear this service</button>
+          <button class="btn danger" id="clearAll">Clear all faults</button>
+        </div>
+        <p class="hint">Faults are written to the shared control file the demo services read. The monitor sees the resulting log errors and opens incidents; the RCA engine finds the first failing service.</p>
+      </section>
+
+      <section class="card">
+        <h2>Active faults <span class="count" id="faultCount"></span></h2>
+        <div id="faults"></div>
+      </section>
+
+      <section class="card">
+        <h2>Quick scenarios</h2>
+        <div class="preset" id="presets"></div>
+      </section>
+
+      <section class="card">
+        <h2>Service health <span class="count" id="healthCount"></span></h2>
+        <div id="health"></div>
+      </section>
+
+      <section class="card span2">
+        <h2>Recent errors <span class="count" id="logCount"></span></h2>
+        <div id="logs"></div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const MODES = [
+        { id: "latency", label: "Slow response", hint: "sleeps before handling", value: true },
+        { id: "error", label: "HTTP 500", hint: "raises an exception", value: false },
+        { id: "crash", label: "Crash loop", hint: "503 service unavailable", value: false },
+        { id: "bad_deploy", label: "Bad deploy", hint: "35% TypeError", value: false },
+        { id: "db_latency", label: "Slow database", hint: "DB/cache latency", value: true, db: true },
+        { id: "db_down", label: "Database down", hint: "connection refused", value: false, db: true },
+        { id: "noisy", label: "Shadow errors", hint: "logs ERROR, keeps serving", value: false },
+      ];
+
+      const PRESETS = [
+        { label: "Payments DB latency", hint: "root: payments", service: "payments", mode: "db_latency", value: 3 },
+        { label: "Payments database down", hint: "root: payments", service: "payments", mode: "db_down" },
+        { label: "Bad deploy: payments", hint: "root: payments", service: "payments", mode: "bad_deploy" },
+        { label: "Inventory crash", hint: "root: inventory", service: "inventory", mode: "crash" },
+        { label: "Redis down", hint: "root: inventory", service: "inventory", mode: "db_down" },
+        { label: "Gateway slow", hint: "root: gateway", service: "gateway", mode: "latency", value: 4 },
+        { label: "Shadow error: web", hint: "loudest ≠ root", service: "web", mode: "noisy" },
+        { label: "Orders error storm", hint: "root: orders", service: "orders", mode: "error" },
+      ];
+
+      const state = { topology: {}, health: {}, faults: {}, service: "payments", mode: "db_latency" };
+
+      function toast(text) {
+        const el = document.getElementById("toast");
+        el.textContent = text;
+        el.classList.add("show");
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+
+      async function api(path, options) {
+        const response = await fetch(path, { headers: { "content-type": "application/json" }, ...options });
+        if (!response.ok) throw new Error((await response.text()).slice(0, 200));
+        return response.json();
+      }
+
+      function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function hasDatastore(service) {
+        const deps = state.topology[service] || [];
+        return deps.some((d) => d === "postgres" || d === "redis");
+      }
+
+      function renderServices() {
+        const wrap = document.getElementById("services");
+        wrap.innerHTML = Object.keys(state.topology)
+          .map((name) => {
+            const fault = state.faults[name];
+            const status = state.health[name]?.status || "unknown";
+            return `<button class="tile ${state.service === name ? "active" : ""}" data-service="${esc(name)}">
+              ${esc(name)}<small>${fault ? "fault: " + esc(fault.mode) : esc(status.replace("_", " "))}</small>
+            </button>`;
+          })
+          .join("");
+        wrap.querySelectorAll("[data-service]").forEach((el) =>
+          el.addEventListener("click", () => {
+            state.service = el.dataset.service;
+            render();
+          })
+        );
+      }
+
+      function renderModes() {
+        const wrap = document.getElementById("modes");
+        wrap.innerHTML = MODES.filter((mode) => !mode.db || hasDatastore(state.service))
+          .map(
+            (mode) => `<button class="tile ${state.mode === mode.id ? "active" : ""}" data-mode="${mode.id}">
+              ${esc(mode.label)}<small>${esc(mode.hint)}</small>
+            </button>`
+          )
+          .join("");
+        wrap.querySelectorAll("[data-mode]").forEach((el) =>
+          el.addEventListener("click", () => {
+            state.mode = el.dataset.mode;
+            render();
+          })
+        );
+        const mode = MODES.find((m) => m.id === state.mode);
+        document.getElementById("valueField").style.display = mode?.value ? "flex" : "none";
+      }
+
+      function renderFaults() {
+        const entries = Object.entries(state.faults);
+        document.getElementById("faultCount").textContent = entries.length ? entries.length + " active" : "none";
+        const wrap = document.getElementById("faults");
+        if (!entries.length) {
+          wrap.innerHTML = '<div class="muted" style="font-size:12px">No faults injected. The system is healthy.</div>';
+          return;
+        }
+        wrap.innerHTML = entries
+          .map(
+            ([service, fault]) => `<div class="fault">
+              <span class="pill fault">${esc(fault.mode)}${fault.value ? " · " + esc(fault.value) : ""}</span>
+              <span class="mono">${esc(service)}</span>
+              <button class="btn small danger" style="margin-left:auto" data-clear="${esc(service)}">clear</button>
+            </div>`
+          )
+          .join("");
+        wrap.querySelectorAll("[data-clear]").forEach((el) =>
+          el.addEventListener("click", () => clearFault(el.dataset.clear))
+        );
+      }
+
+      function renderPresets() {
+        document.getElementById("presets").innerHTML = PRESETS.map(
+          (preset, index) => `<button class="btn" data-preset="${index}">
+            ${esc(preset.label)}<small>${esc(preset.hint)}</small>
+          </button>`
+        ).join("");
+        document.querySelectorAll("[data-preset]").forEach((el) =>
+          el.addEventListener("click", () => {
+            const preset = PRESETS[Number(el.dataset.preset)];
+            inject(preset.service, preset.mode, preset.value);
+          })
+        );
+      }
+
+      function renderHealth() {
+        const names = Object.keys(state.topology);
+        document.getElementById("healthCount").textContent = names.length + " services";
+        document.getElementById("health").innerHTML = names
+          .map((name) => {
+            const status = state.health[name]?.status || "unknown";
+            const cls = status === "healthy" ? "ok" : status === "recovering" ? "recovering" : status === "fault_injected" ? "fault" : "open";
+            const metrics = state.health[name] || {};
+            return `<div class="fault">
+              <span class="pill ${cls}">${esc(status.replace("_", " "))}</span>
+              <span class="mono">${esc(name)}</span>
+              <span class="muted" style="margin-left:auto;font-size:11px">${Math.round((metrics.error_rate || 0) * 100)}% err · p95 ${Math.round(metrics.p95_latency_ms || 0)}ms</span>
+            </div>`;
+          })
+          .join("");
+      }
+
+      async function renderLogs() {
+        try {
+          const lines = await api("/api/logs/recent?limit=400&minutes=10");
+          const errors = lines.filter((line) => line.level === "ERROR").slice(-14).reverse();
+          document.getElementById("logCount").textContent = errors.length ? errors.length + " recent" : "";
+          document.getElementById("logs").innerHTML = errors.length
+            ? errors
+                .map(
+                  (line) => `<div class="log">
+                    <span class="svc">${esc(line.service)}</span>
+                    <span class="msg">${esc(line.msg)}</span>
+                    <span class="ts">${esc((line.ts || "").slice(11, 19))}</span>
+                  </div>`
+                )
+                .join("")
+            : '<div class="muted" style="font-size:12px">No errors in the last 10 minutes.</div>';
+        } catch (error) {
+          document.getElementById("logs").innerHTML = `<div class="muted">${esc(error)}</div>`;
+        }
+      }
+
+      function render() {
+        renderServices();
+        renderModes();
+        renderFaults();
+        renderPresets();
+        renderHealth();
+      }
+
+      async function load() {
+        const [services, faults] = await Promise.all([api("/api/services"), api("/api/faults")]);
+        state.topology = services.topology || {};
+        state.health = services.health || {};
+        state.faults = faults || {};
+        if (!state.topology[state.service]) state.service = Object.keys(state.topology)[0] || "web";
+        render();
+        renderLogs();
+      }
+
+      async function inject(service, mode, value) {
+        try {
+          const body = { service, mode };
+          if (value !== undefined && value !== null) body.value = Number(value);
+          await api("/api/faults", { method: "POST", body: JSON.stringify(body) });
+          toast(`Injected ${mode} on ${service}`);
+          await load();
+        } catch (error) {
+          toast("Injection failed: " + error.message);
+        }
+      }
+
+      async function clearFault(service) {
+        await api(`/api/faults/${service}`, { method: "DELETE" });
+        toast(`Cleared ${service}`);
+        await load();
+      }
+
+      document.getElementById("inject").addEventListener("click", () => {
+        const mode = MODES.find((m) => m.id === state.mode);
+        inject(state.service, state.mode, mode?.value ? document.getElementById("value").value : undefined);
+      });
+      document.getElementById("clearSelected").addEventListener("click", () => clearFault(state.service));
+      document.getElementById("clearAll").addEventListener("click", async () => {
+        for (const service of Object.keys(state.faults)) await clearFault(service);
+      });
+
+      load().catch((error) => toast("Backend unreachable: " + error.message));
+      setInterval(() => load().catch(() => {}), 4000);
+    </script>
+  </body>
+</html>
